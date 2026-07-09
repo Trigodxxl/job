@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin login | Job & Visa Portal</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><span class="mark">JV</span> Job & Visa Portal</a>
+  <nav class="top-links">
+    <a href="/">Apply</a>
+    <a href="/status.html">Check status</a>
+  </nav>
+</header>
+
+<div class="wrap" style="max-width: 420px;">
+  <span class="eyebrow">Restricted</span>
+  <h1>Admin login</h1>
+
+  <div id="msg"></div>
+
+  <form id="loginForm" class="card mt-24">
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" required>
+    </div>
+    <button type="submit" class="btn-primary" style="width:100%;">Log in</button>
+  </form>
+</div>
+
+<script>
+const form = document.getElementById('loginForm');
+const msg = document.getElementById('msg');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msg.innerHTML = '';
+  const password = document.getElementById('password').value;
+
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed.');
+    window.location.href = '/admin.html';
+  } catch (err) {
+    msg.innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+name = "job-portal"
+pages_build_output_dir = "public"
+compatibility_date = "2024-11-01"
+
+# D1 database binding - create with:
+#   npx wrangler d1 create job-portal-db
+# then paste the returned database_id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "job-portal-db"
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+
+# R2 bucket binding for uploaded documents - create with:
+#   npx wrangler r2 bucket create job-portal-files
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "job-portal-files"

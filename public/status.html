@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Check status | Job & Visa Portal</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><span class="mark">JV</span> Job & Visa Portal</a>
+  <nav class="top-links">
+    <a href="/">Apply</a>
+    <a href="/admin-login.html">Admin</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <span class="eyebrow">Applicant dashboard</span>
+  <h1>Check your status</h1>
+  <p class="text-muted">Enter the email and reference code you received when you applied.</p>
+
+  <div id="lookupMsg"></div>
+
+  <form id="lookupForm" class="card mt-24">
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" required>
+    </div>
+    <div class="field">
+      <label for="code">Reference code</label>
+      <input type="text" id="code" required placeholder="e.g. 7K3P9QXM" style="text-transform:uppercase;">
+    </div>
+    <button type="submit" class="btn-gold">View status</button>
+  </form>
+
+  <div id="result"></div>
+</div>
+
+<script>
+const form = document.getElementById('lookupForm');
+const msgBox = document.getElementById('lookupMsg');
+const result = document.getElementById('result');
+
+const STAGE_LABELS = {
+  pending_review: { label: 'Application submitted', desc: 'Your application is in.' },
+  reviewed: { label: 'Under review', desc: "We're reviewing your application." },
+  accepted: { label: 'Accepted', desc: 'You qualify - visa processing begins next.' },
+  visa_in_progress: { label: 'Visa in progress', desc: 'Your visa application is being processed.' },
+  visa_approved: { label: 'Visa approved', desc: "You're all set." },
+  rejected: { label: 'Not selected', desc: 'This application will not move forward.' },
+};
+
+function buildTimeline(app) {
+  const steps = [
+    { key: 'applied', label: 'Application submitted', desc: 'Received on ' + new Date(app.created_at).toLocaleDateString() },
+    { key: 'review', label: 'Under review', desc: "We're checking your details and documents." },
+  ];
+
+  if (app.status === 'rejected') {
+    steps.push({ key: 'decision', label: 'Not selected', desc: app.stage_note || 'This application will not move forward.', state: 'rejected' });
+  } else if (app.status === 'accepted') {
+    steps.push({ key: 'decision', label: 'Accepted', desc: 'You qualify for this role.', state: 'done' });
+    steps.push({
+      key: 'visa',
+      label: app.visa_stage === 'approved' ? 'Visa approved' : 'Visa processing',
+      desc: app.stage_note || (app.visa_stage === 'approved' ? "You're all set." : 'Your visa application is in progress.'),
+      state: app.visa_stage === 'approved' ? 'done' : 'current',
+    });
+  } else {
+    steps.push({ key: 'decision', label: 'Decision pending', desc: "We'll let you know once a decision is made.", state: 'current' });
+  }
+
+  return steps.map((s, i) => {
+    let stateClass = s.state || (i < steps.length - 1 ? 'done' : 'current');
+    return `<li class="${stateClass}">
+      <div class="num">${i + 1}</div>
+      <div>
+        <div class="label">${s.label}</div>
+        <div class="desc">${s.desc}</div>
+      </div>
+    </li>`;
+  }).join('');
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msgBox.innerHTML = '';
+  result.innerHTML = '';
+  const email = document.getElementById('email').value.trim();
+  const code = document.getElementById('code').value.trim();
+
+  try {
+    const res = await fetch(`/api/status?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Lookup failed.');
+
+    const app = data.application;
+    result.innerHTML = `
+      <div class="card mt-24">
+        <h2>${app.name}</h2>
+        <p class="text-muted">${app.job_applied}</p>
+        <ul class="timeline">${buildTimeline(app)}</ul>
+      </div>`;
+  } catch (err) {
+    msgBox.innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+  }
+});
+</script>
+
+</body>
+</html>

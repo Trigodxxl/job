@@ -1,0 +1,11 @@
+{
+  "name": "job-portal",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler pages dev public --d1=DB --r2=BUCKET",
+    "deploy": "wrangler pages deploy public"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}

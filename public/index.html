@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apply | Job & Visa Portal</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><span class="mark">JV</span> Job & Visa Portal</a>
+  <nav class="top-links">
+    <a href="/status.html">Check status</a>
+    <a href="/admin-login.html">Admin</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <span class="eyebrow">Application 01 / 05 · Submit</span>
+  <h1>Apply for a role</h1>
+  <p class="text-muted">Tell us about yourself and upload your documents. We'll review your application and let you know the outcome — accepted applicants move on to visa processing.</p>
+
+  <div id="formMsg"></div>
+
+  <form id="applyForm" class="card mt-24" enctype="multipart/form-data">
+    <div class="field">
+      <label for="name">Full name</label>
+      <input type="text" id="name" name="name" required>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required>
+      </div>
+      <div class="field">
+        <label for="phone">Phone number</label>
+        <input type="tel" id="phone" name="phone">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="age">Age</label>
+        <input type="number" id="age" name="age" min="16" max="100">
+      </div>
+      <div class="field">
+        <label for="desired_salary">Expected salary</label>
+        <input type="text" id="desired_salary" name="desired_salary" placeholder="e.g. $3,000/month">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="job_applied">What role are you applying for / what do you do?</label>
+      <textarea id="job_applied" name="job_applied" rows="3" required placeholder="Describe the role you're applying for and your relevant experience"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="resume">Resume / CV</label>
+      <input type="file" id="resume" name="resume" accept=".pdf,.doc,.docx">
+    </div>
+
+    <div class="field">
+      <label for="id_card">Identity card / passport</label>
+      <input type="file" id="id_card" name="id_card" accept=".pdf,.jpg,.jpeg,.png">
+      <div class="hint">A clear photo or scan of a government-issued ID.</div>
+    </div>
+
+    <div class="field">
+      <label for="income_proof">Proof of income (payslip, cheque, tax document, or bill)</label>
+      <input type="file" id="income_proof" name="income_proof" accept=".pdf,.jpg,.jpeg,.png" multiple>
+      <div class="hint">You can select multiple files at once.</div>
+    </div>
+
+    <button type="submit" class="btn-gold mt-24">Submit application</button>
+  </form>
+</div>
+
+<script>
+const form = document.getElementById('applyForm');
+const msgBox = document.getElementById('formMsg');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msgBox.innerHTML = '';
+  const submitBtn = form.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Submitting…';
+
+  try {
+    const res = await fetch('/api/apply', { method: 'POST', body: new FormData(form) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+
+    form.style.display = 'none';
+    msgBox.innerHTML = `
+      <div class="msg msg-success">Application submitted. We've emailed you a confirmation.</div>
+      <div class="card" style="text-align:center;">
+        <p class="text-muted" style="margin-bottom:14px;">Save this reference code — you'll need it with your email to check your status:</p>
+        <div class="ref-code">${data.referenceCode}</div>
+        <p class="mt-24"><a class="btn btn-outline" href="/status.html">Check my status</a></p>
+      </div>`;
+  } catch (err) {
+    msgBox.innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Submit application';
+  }
+});
+</script>
+
+</body>
+</html>

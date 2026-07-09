@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin | Job & Visa Portal</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/"><span class="mark">JV</span> Job & Visa Portal</a>
+  <nav class="top-links">
+    <a href="#" id="logoutLink">Log out</a>
+  </nav>
+</header>
+
+<div class="wrap" style="max-width: 980px;">
+  <span class="eyebrow">Admin</span>
+  <h1>Applications</h1>
+  <p class="text-muted">Click a row to review documents and make a decision.</p>
+
+  <div id="listMsg"></div>
+
+  <div class="card mt-24" style="padding:0; overflow-x:auto;">
+    <table id="appTable">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Applied</th>
+          <th>Status</th>
+          <th>Visa stage</th>
+        </tr>
+      </thead>
+      <tbody id="appRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (res.status === 401) {
+    window.location.href = '/admin-login.html';
+    throw new Error('Not authenticated');
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function pill(status) {
+  return `<span class="status-pill status-${status}">${status}</span>`;
+}
+
+async function loadApplications() {
+  const listMsg = document.getElementById('listMsg');
+  const rows = document.getElementById('appRows');
+  try {
+    const data = await api('/api/admin/applications');
+    if (!data.applications.length) {
+      rows.innerHTML = `<tr><td colspan="5" class="text-muted" style="padding:24px;">No applications yet.</td></tr>`;
+      return;
+    }
+    rows.innerHTML = data.applications.map(a => `
+      <tr onclick="openDetail('${a.id}')">
+        <td>${a.name}</td>
+        <td>${a.job_applied}</td>
+        <td>${new Date(a.created_at).toLocaleDateString()}</td>
+        <td>${pill(a.status)}</td>
+        <td>${a.visa_stage}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    listMsg.innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+  }
+}
+
+async function openDetail(id) {
+  const modalRoot = document.getElementById('modalRoot');
+  try {
+    const data = await api(`/api/admin/applications/${id}`);
+    const a = data.application;
+
+    const docLinks = [];
+    if (a.files.resume) docLinks.push(`<a href="/api/admin/file/${id}/resume" target="_blank">Resume</a>`);
+    if (a.files.id_card) docLinks.push(`<a href="/api/admin/file/${id}/id_card" target="_blank">ID card</a>`);
+    for (let i = 0; i < a.files.income_proof_count; i++) {
+      docLinks.push(`<a href="/api/admin/file/${id}/income_proof_${i}" target="_blank">Income proof ${i + 1}</a>`);
+    }
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) this.remove()">
+        <div class="modal">
+          <span class="eyebrow">Application detail</span>
+          <h2>${a.name}</h2>
+          <p class="text-muted">${a.job_applied}</p>
+
+          <div class="grid-2 mt-24">
+            <div><strong>Email</strong><div class="text-muted">${a.email}</div></div>
+            <div><strong>Phone</strong><div class="text-muted">${a.phone || '—'}</div></div>
+            <div><strong>Age</strong><div class="text-muted">${a.age || '—'}</div></div>
+            <div><strong>Desired salary</strong><div class="text-muted">${a.desired_salary || '—'}</div></div>
+          </div>
+
+          <div class="mt-24">
+            <strong>Documents</strong>
+            <div class="doc-links">${docLinks.length ? docLinks.join('') : '<span class="text-muted">No documents uploaded.</span>'}</div>
+          </div>
+
+          <div class="mt-24">
+            <strong>Status</strong>
+            <div style="margin-top:8px;">${pill(a.status)} &nbsp; <span class="text-muted">Visa stage: ${a.visa_stage}</span></div>
+          </div>
+
+          <div id="detailMsg" class="mt-24"></div>
+
+          ${a.status === 'pending' ? `
+            <div class="mt-24" style="display:flex; gap:12px;">
+              <button class="btn-gold" onclick="decide('${id}','accept')">Accept</button>
+              <button class="btn-danger" onclick="decide('${id}','reject')">Reject</button>
+            </div>
+          ` : `
+            <div class="field mt-24">
+              <label for="stageNote">Update visa stage note (visible to applicant)</label>
+              <textarea id="stageNote" rows="2">${a.stage_note || ''}</textarea>
+              <div style="margin-top:10px; display:flex; gap:10px;">
+                <select id="stageSelect">
+                  <option value="in_progress" ${a.visa_stage === 'in_progress' ? 'selected' : ''}>In progress</option>
+                  <option value="approved" ${a.visa_stage === 'approved' ? 'selected' : ''}>Approved</option>
+                </select>
+                <button class="btn-primary" onclick="updateStage('${id}')">Save update</button>
+              </div>
+            </div>
+          `}
+
+          <button class="btn-outline mt-24" onclick="document.getElementById('modalRoot').innerHTML=''">Close</button>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    modalRoot.innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+  }
+}
+
+async function decide(id, action) {
+  try {
+    await api(`/api/admin/applications/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    document.getElementById('modalRoot').innerHTML = '';
+    loadApplications();
+  } catch (err) {
+    document.getElementById('detailMsg').innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+  }
+}
+
+async function updateStage(id) {
+  const stage = document.getElementById('stageSelect').value;
+  const stage_note = document.getElementById('stageNote').value;
+  try {
+    await api(`/api/admin/applications/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'set_stage', stage, stage_note }),
+    });
+    document.getElementById('modalRoot').innerHTML = '';
+    loadApplications();
+  } catch (err) {
+    document.getElementById('detailMsg').innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+  }
+}
+
+document.getElementById('logoutLink').addEventListener('click', async (e) => {
+  e.preventDefault();
+  await fetch('/api/admin/logout', { method: 'POST' });
+  window.location.href = '/admin-login.html';
+});
+
+loadApplications();
+</script>
+
+</body>
+</html>
